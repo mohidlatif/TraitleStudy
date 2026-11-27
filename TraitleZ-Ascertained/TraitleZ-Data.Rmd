@@ -1,0 +1,298 @@
+---
+title: "TraitleZ-Data"
+author: "Mohid Latif"
+date: "2026-03-18"
+output:
+  pdf_document: default
+---
+
+```{r plot-functions}
+plot.unweighted <- function(data, type.code, full.name, colour, version = "Traitle X",
+                            caption.text = "The parental generation consists of 2 individuals. Each parental couple has 2-3 children, and each F1 and F2 couple has 1-3 children.") {
+  df <- data %>%
+    filter(DiseaseType == type.code) %>%
+    mutate(Correct = as.logical(Correct)) %>%
+    group_by(Penetrance) %>%
+    summarise(
+      Average = mean(Correct),
+      ci = 1.96 * std.error(Correct),
+      .groups = "drop"
+    )
+
+  ggplot(df, aes(x = factor(Penetrance), y = Average)) +
+    geom_bar(stat = "identity", fill = colour, color = colour) +
+    geom_errorbar(aes(ymin = Average - ci, ymax = Average + ci), width = 0.2) +
+    scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, by = 0.1)) +
+    labs(
+      x = "Penetrance",
+      y = "Average Correct Pedigrees",
+      title = str_wrap(paste("Classification Accuracy for", full.name, "Pedigrees with different levels of Penetrance")),
+      subtitle = version,
+      caption = str_wrap(caption.text)
+    ) +
+    theme(
+      plot.title = element_text(hjust = 0.5),
+      plot.subtitle = element_text(hjust = 0.5),
+      plot.caption = element_text(hjust = 0.5)
+    )
+}
+
+plot.weighted <- function(data, type.code, full.name, colour, version = "Traitle X",
+                          caption.text = "The parental generation consists of 2 individuals. Each parental couple has 2-3 children, and each F1 and F2 couple has 1-3 children.") {
+  dark <- rgb(t(col2rgb(colour) * 0.75), maxColorValue = 255)
+
+  df <- data %>%
+    filter(DiseaseType == type.code) %>%
+    mutate(
+      Correct = as.logical(Correct),
+      Weighted = ifelse(Correct, 1 / Diseases, 0)
+    ) %>%
+    group_by(Penetrance) %>%
+    summarise(
+      Average = mean(Weighted),
+      ci = 1.96 * std.error(Weighted),
+      .groups = "drop"
+    )
+
+  ggplot(df, aes(x = factor(Penetrance), y = Average)) +
+    geom_bar(stat = "identity", fill = dark, color = dark) +
+    geom_errorbar(aes(ymin = Average - ci, ymax = Average + ci), width = 0.2) +
+    scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, by = 0.1)) +
+    labs(
+      x = "Penetrance",
+      y = "Expected Accuracy (mean of 1/k)",
+      title = str_wrap(paste("Weighted Classification Accuracy for", full.name, "Pedigrees with different levels of Penetrance")),
+      subtitle = version,
+      caption = str_wrap(caption.text)
+    ) +
+    theme(
+      plot.title = element_text(hjust = 0.5),
+      plot.subtitle = element_text(hjust = 0.5),
+      plot.caption = element_text(hjust = 0.5)
+    )
+}
+```
+
+```{r}
+library("tidyverse")
+library("plotrix")
+library("stringr")
+
+version.Z <- "Traitle Z"
+caption.Z <- "The parental generation consists of 2 individuals. Each parental couple has 2-3 children, and each F1, F2, and F3 couple has 1-3 children."
+
+all.data <- read.csv("results.csv")
+
+all.data <- all.data %>%
+  mutate(
+    Correct = as.logical(Correct),
+    WeightedCorrect = ifelse(Correct, 1 / Diseases, 0)
+  )
+
+length(all.data$Diseases[all.data$Diseases == 1]) #2098409
+
+plot.data <- all.data %>%
+  mutate(
+    PenetranceBin = cut(
+      Penetrance,
+      breaks = seq(0, 1, by = 0.1),
+      include.lowest = TRUE
+    ),
+    Diseases = factor(Diseases)
+  )
+
+seg.data <- plot.data %>%
+  count(PenetranceBin, Diseases) %>%
+  group_by(PenetranceBin) %>%
+  mutate(pct = n / sum(n)) %>%
+  ungroup()
+
+ggplot(seg.data, aes(x = PenetranceBin, y = pct, fill = Diseases, group = Diseases)) +
+  geom_col(position = "fill", color = "black") +
+  geom_text(
+    aes(label = ifelse(pct >= 0.03, scales::percent(pct, accuracy = 1), ""),
+        color = Diseases %in% c("3", "6"),
+        group = Diseases),
+    position = position_fill(vjust = 0.5),
+    size = 2.8,
+    show.legend = FALSE
+  ) +
+  scale_color_manual(values = c("FALSE" = "black", "TRUE" = "white")) +
+  scale_fill_manual(values = c(
+    "0" = "#9CA3AF",
+    "1" = "#D1FAE5",
+    "2" = "#6EE7B7",
+    "3" = "#059669",
+    "4" = "#FECACA",
+    "5" = "#F87171",
+    "6" = "#B91C1C"
+  )) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    x = "Penetrance",
+    y = "Percentage of Pedigrees",
+    fill = "Number of Compatible\nInheritance Types",
+    title = "Distribution of Compatible Inheritance Types Across Penetrance",
+    subtitle = "Traitle Z",
+    caption = str_wrap("Percentage of simulated pedigrees compatible with 0-6 inheritance types, grouped into penetrance intervals of 0.1.")
+  ) +
+  theme(
+    plot.title = element_text(hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5),
+    plot.caption = element_text(hjust = 0.5)
+  )
+
+ggplot(all.data, aes(x = DiseaseType, y = Diseases, fill = DiseaseType)) +
+  geom_boxplot() +
+  scale_fill_manual(values = c(
+    "AD" = "green",
+    "AR" = "pink",
+    "XLD" = "blue",
+    "XLR" = "purple",
+    "YL" = "red",
+    "M" = "orange"
+  )) +
+  labs(
+    x = str_wrap("Inheritance Types"),
+    y = str_wrap("Number of Compatible Inheritance Types"),
+    title = str_wrap("Compatible Inheritance Types by True Inheritance Type"),
+    fill = str_wrap("Inheritance Type"),
+    subtitle = str_wrap("Traitle Z"),
+    caption = str_wrap("Distribution of the number of inheritance types compatible with each simulated pedigree, grouped by the pedigree's true inheritance type.")
+  ) +
+  theme(
+    plot.title = element_text(hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5),
+    plot.caption = element_text(hjust = 0.5)
+  )
+
+results.table <- all.data %>%
+  count(DiseaseType, Diseases) %>%
+  pivot_wider(
+    names_from = Diseases,
+    values_from = n,
+    values_fill = 0
+  )
+results.table
+write.csv(results.table, "compatible_inheritance_types-Z.csv", row.names = FALSE)
+
+
+regen <- all.data %>%
+  group_by(DiseaseType, Penetrance) %>%
+  summarise(
+    Discarded = sum(TriesUntilNonBlank),
+    Kept = n(),
+    BlankRate = Discarded / (Discarded + Kept),
+    .groups = "drop"
+  )
+
+total.discarded <- sum(regen$Discarded)
+total.rate <- total.discarded / (total.discarded + sum(regen$Kept))
+total.discarded
+total.rate
+
+key.regen <- regen %>%
+  filter(round(Penetrance, 2) %in% c(0.05, 0.5, 1.0)) %>%
+  select(DiseaseType, Penetrance, BlankRate) %>%
+  pivot_wider(names_from = Penetrance, values_from = BlankRate,
+              names_prefix = "Penetrance ")
+key.regen
+
+write.csv(regen, "regenerations-Z.csv", row.names = FALSE)
+
+ggplot(regen, aes(x = Penetrance, y = BlankRate, color = DiseaseType)) +
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(
+    x = "Penetrance",
+    y = "Share of Generated Pedigrees with No Affected Individuals",
+    color = "Inheritance Type",
+    title = "Blank Pedigrees Discarded in the Ascertained Model",
+    subtitle = "Traitle Z"
+  ) +
+  theme(plot.title = element_text(hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+
+plot.unweighted(all.data, "M",   "Mitochondrial",       "orange", version.Z, caption.Z)
+plot.weighted(all.data,   "M",   "Mitochondrial",       "orange", version.Z, caption.Z)
+
+plot.unweighted(all.data, "XLD", "X-Linked Dominant",   "blue",   version.Z, caption.Z)
+plot.weighted(all.data,   "XLD", "X-Linked Dominant",   "blue",   version.Z, caption.Z)
+
+plot.unweighted(all.data, "XLR", "X-Linked Recessive",  "purple", version.Z, caption.Z)
+plot.weighted(all.data,   "XLR", "X-Linked Recessive",  "purple", version.Z, caption.Z)
+
+plot.unweighted(all.data, "YL",  "Y-Linked",            "red",    version.Z, caption.Z)
+plot.weighted(all.data,   "YL",  "Y-Linked",            "red",    version.Z, caption.Z)
+
+plot.unweighted(all.data, "AD",  "Autosomal Dominant",  "green",  version.Z, caption.Z)
+plot.weighted(all.data,   "AD",  "Autosomal Dominant",  "green",  version.Z, caption.Z)
+
+plot.unweighted(all.data, "AR",  "Autosomal Recessive", "pink",   version.Z, caption.Z)
+plot.weighted(all.data,   "AR",  "Autosomal Recessive", "pink",   version.Z, caption.Z)
+
+
+min.table <- all.data %>%
+  mutate(
+    Correct = as.logical(Correct),
+    Weighted = ifelse(Correct, 1 / Diseases, 0)
+  ) %>%
+  group_by(DiseaseType, Penetrance) %>%
+  summarise(
+    Unweighted = mean(Correct),
+    Unweighted.ci = 1.96 * std.error(Correct),
+    Weighted = mean(Weighted),
+    Weighted.ci = 1.96 * std.error(Weighted),
+    .groups = "drop"
+  )
+
+min.unweighted <- min.table %>%
+  group_by(DiseaseType) %>%
+  slice_min(Unweighted, n = 1, with_ties = FALSE) %>%
+  select(DiseaseType, Penetrance, Unweighted, Unweighted.ci)
+
+min.weighted <- min.table %>%
+  group_by(DiseaseType) %>%
+  slice_min(Weighted, n = 1, with_ties = FALSE) %>%
+  select(DiseaseType, Penetrance, Weighted, Weighted.ci)
+
+min.unweighted
+min.weighted
+
+all.data = read.csv("results.csv")
+all.data$Correct = as.numeric(as.logical(all.data$Correct))
+
+logistic.all <- glm(Correct ~ DiseaseType * (Penetrance + I(Penetrance^2)), data=all.data, family="binomial")
+summary(logistic.all)
+
+M.log <- all.data %>%
+  dplyr::filter(DiseaseType=="M")
+logistic.M <- glm(Correct ~ Penetrance + I(Penetrance^2), data=M.log, family="binomial")
+summary(logistic.M)
+
+XLD.log <- all.data %>%
+  dplyr::filter(DiseaseType=="XLD")
+logistic.XLD <- glm(Correct ~ Penetrance + I(Penetrance^2), data=XLD.log, family="binomial")
+summary(logistic.XLD)
+
+XLR.log <- all.data %>%
+  dplyr::filter(DiseaseType=="XLR")
+logistic.XLR <- glm(Correct ~ Penetrance + I(Penetrance^2), data=XLR.log, family="binomial")
+summary(logistic.XLR)
+
+YL.log <- all.data %>%
+  dplyr::filter(DiseaseType=="YL")
+logistic.YL <- glm(Correct ~ Penetrance + I(Penetrance^2), data=YL.log, family="binomial")
+summary(logistic.YL)
+
+AD.log <- all.data %>%
+  dplyr::filter(DiseaseType=="AD")
+logistic.AD <- glm(Correct ~ Penetrance + I(Penetrance^2), data=AD.log, family="binomial")
+summary(logistic.AD)
+
+AR.log <- all.data %>%
+  dplyr::filter(DiseaseType=="AR")
+logistic.AR <- glm(Correct ~ Penetrance + I(Penetrance^2), data=AR.log, family="binomial")
+summary(logistic.AR)
+```
