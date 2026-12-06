@@ -6,6 +6,8 @@ Preprint (not peer reviewed): Latif, M. (2026). *Traitle: Quantifying the impact
 
 Data: Latif, M. (2026). *Traitle simulation results: pedigree classification data for versions X, Y and Z (unfiltered and ascertained models)* [Data set]. Zenodo. https://doi.org/10.5281/zenodo.24880912 (all-versions DOI). Do not open the CSV files in Excel, which cuts them off at about 1 million rows.
 
+Code: Latif, M. (2026). *Traitle: pedigree simulation code (Java) and R analysis* (Version v1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24882991 (all-versions DOI)
+
 ## Repository layout
 
 | Folder | Version | Model |
