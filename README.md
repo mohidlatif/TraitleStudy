@@ -2,7 +2,8 @@
 
 Traitle is a Java simulation that measures how **incomplete penetrance** affects the accuracy of classifying a pedigree's inheritance type. It randomly generates pedigrees for six inheritance types (Mitochondrial, X-Linked Dominant, X-Linked Recessive, Y-Linked, Autosomal Dominant, Autosomal Recessive), applies one of 20 penetrance levels (0.05 to 1.00), and checks whether the penetrance-applied pedigree is still compatible with the inheritance type it was generated from.
 
-Preprint: *(bioRxiv link — add when posted)*
+Preprint (not peer reviewed): Latif, M. (2026). *Traitle: Quantifying the impact of incomplete penetrance on pedigree classification accuracy* [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.24699748 (all-versions DOI; always resolves to the latest version)
+
 Data: *(Zenodo DOI — add when posted)*
 
 ## Repository layout
